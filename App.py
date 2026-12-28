@@ -1,5 +1,7 @@
+
 import streamlit as st
 import pandas as pd
+
 from mentor_dashboard import show_mentor_dashboard
 from market_data import generate_sample_data, load_csv_data
 from signal_engine import analyze_market
@@ -49,12 +51,15 @@ if data_source == "Upload Historical CSV":
 else:
     df = generate_sample_data()
 
-tab1, tab2, tab3, tab4 = st.tabs([
+
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "Market Analysis",
     "Manual Trade Analyzer",
     "Strategy Research",
-    "Paper Trading"
+    "Paper Trading",
+    "AI Trading Mentor"
 ])
+
 
 with tab1:
     st.subheader("Market Analysis")
@@ -96,6 +101,7 @@ with tab1:
         ]]
     )
 
+
 with tab2:
     st.subheader("Manual Trade Analyzer")
 
@@ -136,6 +142,7 @@ with tab2:
         except ValueError as error:
             st.error(str(error))
 
+
 with tab3:
     st.subheader("Strategy Research")
 
@@ -146,6 +153,7 @@ with tab3:
         except Exception as error:
             st.error(str(error))
 
+
 with tab4:
     st.subheader("Paper Trading")
 
@@ -153,6 +161,11 @@ with tab4:
         "Virtual trading module is available in paper_trading.py. "
         "Interactive account controls will be added after testing."
     )
+
+
+with tab5:
+    show_mentor_dashboard()
+
 
 st.divider()
 
