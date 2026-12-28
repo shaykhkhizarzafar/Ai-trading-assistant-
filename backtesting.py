@@ -1,3 +1,4 @@
+ 
 import pandas as pd
 import numpy as np
 
@@ -8,24 +9,32 @@ def run_backtest(
     initial_balance=1000,
     fee_rate=0.001
 ):
+
     data = df.copy()
 
-    required = ["Close", signal_column]
+    if data.empty:
+        raise ValueError("Market data is empty.")
 
-    for column in required:
-        if column not in data.columns:
-            raise ValueError(
-                f"Missing column: {column}"
-            )
+    if signal_column not in data.columns:
+        raise ValueError(
+            f"Missing column: {signal_column}"
+        )
 
-    data["Signal"] = (
-        data[signal_column]
-        .fillna(0)
-        .clip(-1, 1)
+    if initial_balance <= 0:
+        raise ValueError("Initial balance must be positive.")
+
+    if fee_rate < 0:
+        raise ValueError("Fee rate cannot be negative.")
+
+    data["Signal"] = pd.to_numeric(
+        data[signal_column],
+        errors="coerce"
+    ).fillna(0).clip(-1, 1)
+
+    # Execute signal on next candle
+    data["Position"] = (
+        data["Signal"].shift(1).fillna(0)
     )
-
-    # Signal is used on the next candle
-    data["Position"] = data["Signal"].shift(1).fillna(0)
 
     data["Market_Return"] = (
         data["Close"].pct_change().fillna(0)
@@ -33,7 +42,13 @@ def run_backtest(
 
     data["Position_Change"] = (
         data["Position"].diff().abs()
-    ).fillna(0)
+    )
+
+    data["Position_Change"] = (
+        data["Position_Change"].fillna(
+            abs(data["Position"].iloc[0])
+        )
+    )
 
     data["Trading_Fee"] = (
         data["Position_Change"] * fee_rate
@@ -45,23 +60,14 @@ def run_backtest(
     )
 
     data["Equity"] = (
-        initial_balance
-        * (1 + data["Strategy_Return"]).cumprod()
+        initial_balance *
+        (1 + data["Strategy_Return"]).cumprod()
     )
 
     data["Buy_Hold_Equity"] = (
-        initial_balance
-        * (1 + data["Market_Return"]).cumprod()
+        initial_balance *
+        (1 + data["Market_Return"]).cumprod()
     )
-
-    total_return = (
-        data["Equity"].iloc[-1] / initial_balance - 1
-    ) * 100
-
-    buy_hold_return = (
-        data["Buy_Hold_Equity"].iloc[-1]
-        / initial_balance - 1
-    ) * 100
 
     peak = data["Equity"].cummax()
 
@@ -69,14 +75,28 @@ def run_backtest(
         data["Equity"] / peak - 1
     ) * 100
 
-    max_drawdown = drawdown.min()
+    total_return = (
+        data["Equity"].iloc[-1] /
+        initial_balance - 1
+    ) * 100
+
+    buy_hold_return = (
+        data["Buy_Hold_Equity"].iloc[-1] /
+        initial_balance - 1
+    ) * 100
 
     results = {
-        "Initial Balance": initial_balance,
-        "Final Balance": round(data["Equity"].iloc[-1], 2),
+        "Initial Balance": round(initial_balance, 2),
+        "Final Balance": round(
+            data["Equity"].iloc[-1], 2
+        ),
         "Total Return (%)": round(total_return, 2),
-        "Buy & Hold Return (%)": round(buy_hold_return, 2),
-        "Maximum Drawdown (%)": round(max_drawdown, 2),
+        "Buy & Hold Return (%)": round(
+            buy_hold_return, 2
+        ),
+        "Maximum Drawdown (%)": round(
+            drawdown.min(), 2
+        ),
         "Total Trades": int(
             (data["Position_Change"] > 0).sum()
         )
