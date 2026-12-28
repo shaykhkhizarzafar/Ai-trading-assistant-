@@ -1,19 +1,20 @@
-import pandas as pd
-import numpy as np
 
-from strategy_engine import compare_strategies
+from strategy_engine import compare_strategies, generate_strategy_signals
 from backtesting import run_backtest
 
 
 def research_strategies(df):
-    results = compare_strategies(df)
+
+    data = generate_strategy_signals(df)
+
+    strategies = compare_strategies(data)
 
     reports = {}
 
-    for strategy_name, signal_column in results.items():
+    for strategy_name, signal_column in strategies.items():
 
         tested_data, metrics = run_backtest(
-            df,
+            data,
             signal_column=signal_column
         )
 
@@ -23,6 +24,7 @@ def research_strategies(df):
 
 
 def rank_strategies(reports):
+
     ranking = []
 
     for name, metrics in reports.items():
@@ -35,10 +37,7 @@ def rank_strategies(reports):
         })
 
     ranking.sort(
-        key=lambda x: (
-            x["Return"],
-            x["Drawdown"]
-        ),
+        key=lambda x: x["Return"],
         reverse=True
     )
 
@@ -72,40 +71,9 @@ def explain_strategy_result(report):
     if "Best Historical Strategy" not in report:
         return report["Message"]
 
-    name = report["Best Historical Strategy"]
-    performance = report["Historical Return (%)"]
-    drawdown = report["Maximum Drawdown (%)"]
-
-    explanation = []
-
-    explanation.append(
-        f"Best historical result: {name}"
-    )
-
-    explanation.append(
-        f"Historical return: {performance}%"
-    )
-
-    explanation.append(
-        f"Maximum drawdown: {drawdown}%"
-    )
-
-    if performance > 0:
-        explanation.append(
-            "The strategy showed a positive historical return."
-        )
-    else:
-        explanation.append(
-            "The strategy showed a negative or zero historical return."
-        )
-
-    if abs(drawdown) > 20:
-        explanation.append(
-            "Historical drawdown was high. Further testing is needed."
-        )
-
-    explanation.append(
+    return [
+        f"Best historical result: {report['Best Historical Strategy']}",
+        f"Historical return: {report['Historical Return (%)']}%",
+        f"Maximum drawdown: {report['Maximum Drawdown (%)']}%",
         "Past performance does not guarantee future results."
-    )
-
-    return explanation
+    ]
